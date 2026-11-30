@@ -9,6 +9,21 @@ import 'package:stream_chat_flutter/stream_chat_flutter.dart';
 import '../mocks.dart';
 
 void main() {
+  const recordChannel = MethodChannel('com.llfbandit.record/messages');
+
+  setUp(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      recordChannel,
+      (call) async => call.method == 'isRecording' ? false : null,
+    );
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(recordChannel, null);
+  });
+
   testWidgets(
     'checks message input features',
     (WidgetTester tester) async {
@@ -155,6 +170,46 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Slow mode ON'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'does not read the cooldown of a channel that is not created yet',
+    (WidgetTester tester) async {
+      final client = MockClient();
+      final clientState = MockClientState();
+      final channel = MockChannel(id: null, ownCapabilities: const []);
+
+      when(() => client.state).thenReturn(clientState);
+      when(() => clientState.currentUser).thenReturn(OwnUser(id: 'user-id'));
+      when(() => channel.state).thenReturn(null);
+      when(() => channel.client).thenReturn(client);
+      when(channel.getRemainingCooldown).thenThrow(
+        StateError("Channel hasn't been initialized yet"),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StreamChat(
+            client: client,
+            child: StreamChannel(
+              showLoading: false,
+              channel: channel,
+              child: const Scaffold(
+                body: StreamMessageInput(),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // wait for the initial state to be rendered.
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      verifyNever(channel.getRemainingCooldown);
+      expect(find.byKey(const Key('messageInputText')), findsOneWidget);
+      expect(find.text('Slow mode ON'), findsNothing);
     },
   );
 
