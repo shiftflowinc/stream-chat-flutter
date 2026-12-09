@@ -550,8 +550,8 @@ class StreamMessageInputState extends State<StreamMessageInput>
       _onChangedDebounced.call();
 
       // Resumes the cooldown if the channel has currently an active cooldown.
-      if (!_isEditing) {
-        final channel = StreamChannel.of(context).channel;
+      final channel = StreamChannel.of(context).channel;
+      if (!_isEditing && channel.state != null) {
         _effectiveController.startCooldown(channel.getRemainingCooldown());
       }
     });
